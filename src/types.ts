@@ -20,6 +20,8 @@ export interface Card {
   /** The champion of a legend, whose name is only its title. */
   champion?: string;
   isSupplement?: boolean;
+  /** Not in Riot's gallery yet, so its details come from RiftHunt. */
+  isFilled?: boolean;
   /** What kind of promo this is, such as "Promo" or "Metal promo". */
   promo?: string;
   /** Position of the set in release order. */

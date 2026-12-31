@@ -135,9 +135,13 @@ function levenshtein(left: string, right: string) {
   return row[right.length];
 }
 
+function editSimilarity(query: string, candidate: string) {
+  return 1 - levenshtein(query, candidate) / Math.max(query.length, candidate.length, 1);
+}
+
 function similarity(query: string, candidate: string) {
   if (query === candidate) return 1;
-  const editScore = 1 - levenshtein(query, candidate) / Math.max(query.length, candidate.length, 1);
+  const editScore = editSimilarity(query, candidate);
   const queryWords = query.split(' ');
   const candidateWords = candidate.split(' ');
   const wordHits = queryWords.filter((word) => candidateWords.some((candidateWord) => candidateWord.includes(word) || word.includes(candidateWord))).length;
@@ -197,7 +201,7 @@ function championOf(card: Card) {
 function championCards(name: string, cards: Card[]) {
   const query = normalize(name);
   const champions = [...new Set(cards.map(championOf).filter(Boolean))]
-    .map((champion) => ({ champion, score: 1 - levenshtein(query, champion) / Math.max(query.length, champion.length, 1) }))
+    .map((champion) => ({ champion, score: editSimilarity(query, champion) }))
     .sort((left, right) => right.score - left.score);
   const [best] = champions;
   return best && best.score >= 0.8 ? cards.filter((card) => championOf(card) === best.champion) : [];
@@ -234,6 +238,15 @@ function uniqueNames(cards: Card[]) {
   });
 }
 
+// A filled card only takes a line from a regular card when its whole name is closer to what was typed.
+function rankNames(cards: Card[], normalizedName: string) {
+  const scored = uniqueNames(cards).map((card) => ({ card, score: bestNameSimilarity(card, normalizedName) }));
+  const regularFits = scored.some(({ card, score }) => !card.isFilled && score >= 0.8);
+  return scored
+    .map((entry) => regularFits && entry.card.isFilled ? { ...entry, score: editSimilarity(normalizedName, normalize(entry.card.name)) } : entry)
+    .sort((left, right) => right.score - left.score || left.card.name.localeCompare(right.card.name));
+}
+
 export function matchCard(parsed: ParsedLine, cards: Card[]): MatchResult {
   const spacedCode = readSpacedCode(parsed, cards);
   if (spacedCode) return matchCard(spacedCode, cards);
@@ -263,9 +276,7 @@ export function matchCard(parsed: ParsedLine, cards: Card[]): MatchResult {
     .find((card) => hasRequestedVariant(card, parsed) && matchesSet(card, parsed.setHint));
   if (runeMatch) return { parsed, card: runeMatch, kind: parsed.setHint ? 'exact' : 'fuzzy', suggestions: [] };
 
-  const ranked = uniqueNames(cards)
-    .map((card) => ({ card, score: bestNameSimilarity(card, normalizedName) }))
-    .sort((left, right) => right.score - left.score || left.card.name.localeCompare(right.card.name));
+  const ranked = rankNames(cards, normalizedName);
 
   const bestName = ranked[0];
   // A named set beats a similar name, so "Calm Rune VEN" is not the Origins rune. In "Kayn, Unleashed" it is the name.

@@ -36,13 +36,14 @@ The static output is written to `dist/`.
 
 ## Updating card data
 
-The checked-in catalog and thumbnails make deployed builds independent from a live API. The **Update Riftbound card data** workflow checks the official Riftbound gallery every Tuesday at 04:23 UTC. It also imports new promo cards from RiftHunt. When card data changes, it validates the application, commits the updated snapshot and new thumbnails, and deploys the refreshed site.
+The checked-in catalog and thumbnails make deployed builds independent from a live API. The **Update Riftbound card data** workflow checks the official Riftbound gallery every Tuesday at 04:23 UTC. It also imports new promo cards from RiftHunt and uses RiftHunt to fill cards that Riot's gallery does not show yet. When card data changes, it validates the application, commits the updated snapshot and new thumbnails, and deploys the refreshed site.
 
 Run the workflow manually from the GitHub Actions tab when a new gallery update should be checked immediately. For local maintenance, use:
 
 ```bash
 python scripts/fetch_cards.py
 pnpm run data:sync
+pnpm run missing:sync
 pnpm run promos:sync
 ```
 

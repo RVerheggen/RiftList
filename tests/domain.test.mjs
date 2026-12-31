@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { access, readFile } from 'node:fs/promises';
 import { applyCatalogSupplements } from '../src/catalog.ts';
+import filledCards from '../src/filled-cards.json' with { type: 'json' };
+import { toCard, isUnreliable } from '../scripts/sync-missing.mjs';
 import promoCards from '../src/promo-cards.json' with { type: 'json' };
 import { SPECIAL_CARDS } from '../src/special-cards.ts';
 import { cardVariantLabel, formatExportedWantedText, formatWantedText, matchCard, printingLine } from '../src/matcher.ts';
@@ -10,6 +12,10 @@ import { prepareExportPages, wantedImageFilename } from '../src/export-preparati
 
 const rawCatalog = JSON.parse(await readFile(new URL('../public/data/cards.json', import.meta.url), 'utf8'));
 const cards = applyCatalogSupplements(rawCatalog.cards, rawCatalog.sets);
+// Some answers depend on the newest set or on which cards Riot shows. These tests use a fixed part of the gallery,
+// so that a new set never blocks the weekly update.
+const fixedSets = ['OGN', 'OGS', 'SFD', 'UNL', 'VEN', 'RAD'];
+const fixedCards = applyCatalogSupplements(rawCatalog.cards.filter((card) => fixedSets.includes(card.set) && card.name !== 'Mech'), fixedSets);
 
 test('Sig requests the Signed Showcase printing by a shortened card name', () => {
   const parsed = parseCardLine('1x Curator of the Sands (Sig)');
@@ -177,7 +183,7 @@ test('K/DA, T1, signed Radiance, and special rune printings can be requested', (
     'Calm Rune (RAD) (AA)': 'RAD-R02a',
     'R02a (VEN)': 'VEN-R02a',
   };
-  for (const [line, code] of Object.entries(cases)) assert.equal(matchedCode(line), code, line);
+  for (const [line, code] of Object.entries(cases)) assert.equal(matchCard(parseCardLine(line), fixedCards).card?.publicCode, code, line);
 });
 
 test('a rune number without a set is shown as an uncertain match', () => {
@@ -191,7 +197,7 @@ test('a spaced card code is not read as a quantity', () => {
 });
 
 test('special printings never replace the printing a line matched without them', () => {
-  const special = new Set([...SPECIAL_CARDS, ...promoCards].map((card) => card.id));
+  const special = new Set([...SPECIAL_CARDS, ...filledCards, ...promoCards].map((card) => card.id));
   const regular = cards.filter((card) => !special.has(card.id));
   for (const name of new Set([...SPECIAL_CARDS, ...promoCards].map((card) => card.name))) {
     for (const variant of ['', ' (AA)', ' (Sig)', ' (ON)']) {
@@ -335,4 +341,47 @@ test('a new set works without code changes', () => {
     'Calm Rune (AA)': 'OGN-042a/298',
   };
   for (const [line, code] of Object.entries(cases)) assert.equal(matchCard(parseCardLine(line), withLegacy).card?.publicCode, code, line);
+});
+
+test('filled cards are reachable and have a bundled image', async () => {
+  for (const card of filledCards) {
+    await access(new URL(`../public/${card.imagePath}`, import.meta.url));
+    assert.ok(matchCard(parseCardLine(card.publicCode), cards).card, card.publicCode);
+  }
+});
+
+test('filled cards do not take over loose searches for regular cards', () => {
+  const cases = {
+    'Might of Demacia': 'OGS-023/024',
+    'Mechanical Marvel': 'RAD-068/167',
+    Tryndamere: 'OGN-034/298',
+    'Calm Rune (AA)': 'OGN-042a/298',
+  };
+  for (const [line, code] of Object.entries(cases)) assert.equal(matchCard(parseCardLine(line), fixedCards).card?.publicCode, code, line);
+});
+
+test('the gallery replaces a filled card', () => {
+  const [filled] = filledCards;
+  if (!filled) return;
+  const official = { ...filled, name: 'Official name' };
+  const matching = applyCatalogSupplements([...rawCatalog.cards, official], rawCatalog.sets).filter((card) => card.publicCode === filled.publicCode);
+  assert.deepEqual(matching.map((card) => card.name), ['Official name']);
+});
+
+test('cards from RiftHunt are checked before they fill a gap', () => {
+  const set = { id: 'LGC', name: 'Legacy', total: 239 };
+  const source = {
+    riftbound_id: 'lgc-252*-239', name: 'Singed, Mad Chemist (Signature)', oracle_name: 'Singed, Mad Chemist', type: 'Legend',
+    rarity: 'showcase', domains: ['fury', 'mind'], images: { normal: 'https://images.rifthunt.com/cards/normal/front/lgc/252/singed.webp?v=1' },
+  };
+  const card = toCard(source, set, []);
+  assert.deepEqual([card.id, card.publicCode, card.name, card.champion, card.isSigned], ['lgc-252-star-239', 'LGC-252*/239', 'Mad Chemist', 'Singed', true]);
+  assert.throws(() => toCard({ ...source, riftbound_id: 'lgc-252-221' }, set, []), /does not fit/);
+  assert.throws(() => toCard({ ...source, riftbound_id: 'lgc-900-239' }, set, []), /outside the set/);
+  assert.throws(() => toCard({ ...source, riftbound_id: 'rad-001-239' }, set, []), /another set/);
+  assert.throws(() => toCard({ ...source, type: 'planet' }, set, []), /unknown type/);
+  assert.throws(() => toCard({ ...source, images: { normal: 'https://example.com/a.webp' } }, set, []), /unexpected site/);
+  assert.ok(isUnreliable({ riftbound_id: 'lgc-r04', name: 'Body Rune' }));
+  assert.ok(isUnreliable({ riftbound_id: 'rad-t01', name: 'Bird // Bomb' }));
+  assert.ok(!isUnreliable({ riftbound_id: 'lgc-r04a', name: 'Body Rune' }));
 });

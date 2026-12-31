@@ -1,3 +1,4 @@
+import filledCards from './filled-cards.json' with { type: 'json' };
 import promoCards from './promo-cards.json' with { type: 'json' };
 import { SPECIAL_CARDS } from './special-cards.ts';
 import type { Card } from './types';
@@ -11,7 +12,10 @@ function withAlias(card: Card, alias: string) {
 
 function addSpecialCards(cards: Card[]) {
   const known = new Set(cards.flatMap((card) => [card.id, card.publicCode].map((value) => value.toLocaleLowerCase())));
-  const special = SPECIAL_CARDS.filter((card) => !known.has(card.id) && !known.has(card.publicCode.toLocaleLowerCase()));
+  // Filled cards bridge the time until the gallery has them, so the gallery's version always wins.
+  const filled = (filledCards as Card[]).map((card) => ({ ...card, isFilled: true }));
+  const special = [...SPECIAL_CARDS, ...filled]
+    .filter((card) => !known.has(card.id) && !known.has(card.publicCode.toLocaleLowerCase()));
   // Promos share their code with the regular printing, so only their ID can be compared.
   const promos = (promoCards as Card[]).filter((card) => !known.has(card.id));
   return [...cards, ...[...special, ...promos].map((card) => ({
@@ -31,13 +35,15 @@ function addChampions(cards: Card[]) {
 }
 
 export function applyCatalogSupplements(cards: Card[], sets: string[] = []) {
-  return addChampions(addSpecialCards(applyNasusSupplement(cards))).map((card) => (
+  return addChampions(addSpecialCards(applyGallerySupplements(cards))).map((card) => (
     sets.includes(card.set) ? { ...card, setOrder: sets.indexOf(card.set) } : card
   ));
 }
 
-function applyNasusSupplement(cards: Card[]) {
+function applyGallerySupplements(cards: Card[]) {
   const cardsWithAliases = cards.map((card) => {
+    // Proving Grounds legends have a suffix that is not on the card.
+    if (card.name.endsWith(', Starter')) return withAlias(card, card.name.replace(/, Starter$/, ''));
     const isNasusCurator = card.set === 'VEN'
       && [145, 192].includes(card.collectorNumber)
       && [NASUS_FULL_NAME, NASUS_SHORT_NAME].includes(card.name);

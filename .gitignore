@@ -32,6 +32,7 @@ yarn-error.log*
 # temporary output from the official-gallery extractor
 /scripts/cards.json
 /scripts/cards.csv
+/scripts/gallery-sets.json
 
 # local agent tooling
 /.agents/

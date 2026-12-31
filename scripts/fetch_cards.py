@@ -58,6 +58,23 @@ def find_cards(node, depth=0):
     return None
 
 
+def find_sets(node, depth=0):
+    """The gallery's set filter. It lists a new set and its size before the cards are there."""
+    if depth > 9:
+        return []
+    if isinstance(node, dict):
+        items = node.get("items")
+        if isinstance(items, list) and items and all(
+                isinstance(i, dict) and "collectorNumberMax" in i for i in items):
+            return [{"id": i["id"], "name": i["name"], "total": i["collectorNumberMax"]} for i in items]
+    children = node.values() if isinstance(node, dict) else node if isinstance(node, list) else []
+    for child in children:
+        found = find_sets(child, depth + 1)
+        if found:
+            return found
+    return []
+
+
 def val(d, *path):
     for p in path:
         if not isinstance(d, dict):
@@ -133,6 +150,7 @@ def fetch_all_cards(attempts=6, delay=4):
     """The gallery sometimes lists one card twice and leaves another one out.
     Fetch again until a page has no repeats, and keep every card seen on the way."""
     found = {}
+    sets = []
     for attempt in range(attempts):
         if attempt:
             time.sleep(delay)
@@ -140,18 +158,21 @@ def fetch_all_cards(attempts=6, delay=4):
         raw = find_cards(data.get("props", data))
         if not raw:
             raise SystemExit("card list not found inside __NEXT_DATA__.")
+        sets = find_sets(data) or sets
         page = {c["id"]: c for c in raw}
         found.update(page)
         if len(page) == len(raw):
-            return list(found.values())
+            return list(found.values()), sets
         print("cards listed twice:", len(raw) - len(page), "- fetching again")
     print("::warning::Every gallery page listed cards twice, so a card may be missing.")
-    return list(found.values())
+    return list(found.values()), sets
 
 
 def main():
     print("fetching", GALLERY)
-    raw = fetch_all_cards()
+    raw, gallery_sets = fetch_all_cards()
+    with io.open(os.path.join(ROOT, "gallery-sets.json"), "w", encoding="utf-8") as f:
+        json.dump(gallery_sets, f, indent=2, ensure_ascii=False)
     print("cards found:", len(raw))
 
     cards = sorted((flatten(c) for c in raw),

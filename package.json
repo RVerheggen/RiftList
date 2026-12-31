@@ -13,6 +13,7 @@
     "test": "node --test --experimental-strip-types tests/domain.test.mjs tests/no-em-dash.test.mjs",
     "preview": "vite preview",
     "data:sync": "node scripts/sync-card-data.mjs",
+    "missing:sync": "node --experimental-strip-types --no-warnings scripts/sync-missing.mjs",
     "promos:sync": "node scripts/sync-promos.mjs"
   },
   "dependencies": {

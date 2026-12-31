@@ -46,7 +46,16 @@ jobs:
       - name: Synchronize card data
         run: pnpm run data:sync
 
-      # Promos are an extra: if they cannot be imported or break a test, the previous promos stay in place.
+      # Cards from RiftHunt are an extra: if they cannot be imported or break a test, the previous ones stay in place.
+      - name: Fill cards missing from the gallery
+        shell: bash
+        run: |
+          if ! { pnpm run missing:sync && pnpm test; }; then
+            echo "::warning::The new filled cards were rejected, so the previous ones are kept."
+            git checkout -- src/filled-cards.json public/images
+            git clean -fq -- 'public/images/fill-*'
+          fi
+
       - name: Synchronize promo cards
         shell: bash
         run: |
@@ -66,7 +75,7 @@ jobs:
         id: changes
         shell: bash
         run: |
-          if [[ -n "$(git status --porcelain --untracked-files=all -- public/data/cards.json public/images src/promo-cards.json)" ]]; then
+          if [[ -n "$(git status --porcelain --untracked-files=all -- public/data/cards.json public/images src/promo-cards.json src/filled-cards.json)" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -77,7 +86,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/cards.json public/images src/promo-cards.json
+          git add public/data/cards.json public/images src/promo-cards.json src/filled-cards.json
           git commit -m "Update Riftbound card data"
           git push origin HEAD:main
 
