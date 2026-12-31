@@ -8,7 +8,7 @@ rendered DOM - just fetch the page and read the JSON out of it.
 Standard library only.  Usage:  python fetch_cards.py
 """
 
-import csv, html, io, json, os, re, sys, urllib.request
+import csv, html, io, json, os, re, sys, urllib.request, time
 
 GALLERY = "https://playriftbound.com/en-us/card-gallery/"
 UA = "riftbound-card-data/1.0 (+https://github.com/)"
@@ -129,12 +129,29 @@ CSV_COLS = ["code", "publicCode", "set", "setName", "collectorNumber", "name",
             "imageUrl"]
 
 
+def fetch_all_cards(attempts=6, delay=4):
+    """The gallery sometimes lists one card twice and leaves another one out.
+    Fetch again until a page has no repeats, and keep every card seen on the way."""
+    found = {}
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(delay)
+        data = fetch_next_data()
+        raw = find_cards(data.get("props", data))
+        if not raw:
+            raise SystemExit("card list not found inside __NEXT_DATA__.")
+        page = {c["id"]: c for c in raw}
+        found.update(page)
+        if len(page) == len(raw):
+            return list(found.values())
+        print("cards listed twice:", len(raw) - len(page), "- fetching again")
+    print("::warning::Every gallery page listed cards twice, so a card may be missing.")
+    return list(found.values())
+
+
 def main():
     print("fetching", GALLERY)
-    data = fetch_next_data()
-    raw = find_cards(data.get("props", data))
-    if not raw:
-        raise SystemExit("card list not found inside __NEXT_DATA__.")
+    raw = fetch_all_cards()
     print("cards found:", len(raw))
 
     cards = sorted((flatten(c) for c in raw),

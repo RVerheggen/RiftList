@@ -47,6 +47,8 @@ Rejected promos are listed as warnings in the workflow run. When RiftHunt is una
 
 The **Update Riftbound card data** GitHub Actions workflow runs every Tuesday at 04:23 UTC and can also be started manually. It synchronizes the catalog and promos, runs the tests and production build, commits only changed catalog assets, and deploys the refreshed Pages site. Existing thumbnails are reused when their image hash is unchanged.
 
+The gallery sometimes lists one card twice and leaves another one out. The fetch script then loads the gallery again, up to six times, and combines the cards it found.
+
 The sync is deterministic: an unchanged catalog preserves its generation timestamp and produces no commit. It rejects duplicate card IDs, catalog reductions above five percent, and updates containing more than 500 previously unseen card IDs. These limits make unexpectedly broad gallery changes fail for manual review instead of publishing automatically.
 
 For local maintenance, run `python scripts/fetch_cards.py`, then `pnpm run data:sync`; review the resulting catalog and card count, and run `pnpm test` plus `pnpm run build` before committing changed assets.
