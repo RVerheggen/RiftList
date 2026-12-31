@@ -31,9 +31,21 @@ The current supplement is Vendetta `VEN-192*/166`, **Nasus, Curator of the Sands
 
 The promo runes `UNL-R03b`, `UNL-R04b`, and `UNL-R06b` show the matching Spiritforged image, because no Unleashed scan was available. To add a printing, put a 320-pixel WebP in `public/images/`, add an entry to `src/special-cards.ts`, and run `pnpm test`.
 
+## Promo cards
+
+`scripts/sync-promos.mjs` imports organized play, judge, launch, and bundle promos from the public [RiftHunt API](https://rifthunt.com/api/) into `src/promo-cards.json`, with RiftHunt's 480-pixel WebP images. Promos print the same number as the regular card, so RiftList adds a label such as `Metal promo` and only selects one when a line asks for it.
+
+RiftHunt is a community source, so each promo is checked before it is added:
+
+- Its number and name must belong to the same card in the official gallery. The Secret Garden cards have their own numbers and are checked by name.
+- Its image must be a valid WebP from RiftHunt's image host.
+- Duplicates are rejected.
+
+Rejected promos are listed as warnings in the workflow run. When RiftHunt is unavailable, or the number of promos drops by more than five percent, the current promos stay in place. If the new promos fail a test, the workflow restores the previous ones and continues with the gallery update. The script also warns about a new RiftHunt set it does not import.
+
 ## Refresh policy
 
-The **Update Riftbound card data** GitHub Actions workflow runs every Tuesday at 04:23 UTC and can also be started manually. It synchronizes the catalog, runs the tests and production build, commits only changed catalog assets, and deploys the refreshed Pages site. Existing thumbnails are reused when their image hash is unchanged.
+The **Update Riftbound card data** GitHub Actions workflow runs every Tuesday at 04:23 UTC and can also be started manually. It synchronizes the catalog and promos, runs the tests and production build, commits only changed catalog assets, and deploys the refreshed Pages site. Existing thumbnails are reused when their image hash is unchanged.
 
 The sync is deterministic: an unchanged catalog preserves its generation timestamp and produces no commit. It rejects duplicate card IDs, catalog reductions above five percent, and updates containing more than 500 previously unseen card IDs. These limits make unexpectedly broad gallery changes fail for manual review instead of publishing automatically.
 

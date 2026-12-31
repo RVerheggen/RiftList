@@ -12,7 +12,8 @@
     "build": "tsc -b && vite build",
     "test": "node --test --experimental-strip-types tests/domain.test.mjs tests/no-em-dash.test.mjs",
     "preview": "vite preview",
-    "data:sync": "node scripts/sync-card-data.mjs"
+    "data:sync": "node scripts/sync-card-data.mjs",
+    "promos:sync": "node scripts/sync-promos.mjs"
   },
   "dependencies": {
     "react": "19.2.6",

@@ -1,3 +1,4 @@
+import promoCards from './promo-cards.json' with { type: 'json' };
 import { SPECIAL_CARDS } from './special-cards.ts';
 import type { Card } from './types';
 
@@ -10,9 +11,14 @@ function withAlias(card: Card, alias: string) {
 
 function addSpecialCards(cards: Card[]) {
   const known = new Set(cards.flatMap((card) => [card.id, card.publicCode].map((value) => value.toLocaleLowerCase())));
-  return [...cards, ...SPECIAL_CARDS.filter((card) => (
-    !known.has(card.id) && !known.has(card.publicCode.toLocaleLowerCase())
-  )).map((card) => ({ ...card, isSupplement: true }))];
+  const special = SPECIAL_CARDS.filter((card) => !known.has(card.id) && !known.has(card.publicCode.toLocaleLowerCase()));
+  // Promos share their code with the regular printing, so only their ID can be compared.
+  const promos = (promoCards as Card[]).filter((card) => !known.has(card.id));
+  return [...cards, ...[...special, ...promos].map((card) => ({
+    ...card,
+    isSupplement: true,
+    ...(card.rarity === 'Promo' && !card.promo ? { promo: 'Promo' } : {}),
+  }))];
 }
 
 // Supplements take the champion from the gallery's printing of the same legend.
@@ -24,8 +30,10 @@ function addChampions(cards: Card[]) {
   });
 }
 
-export function applyCatalogSupplements(cards: Card[]) {
-  return addChampions(addSpecialCards(applyNasusSupplement(cards)));
+export function applyCatalogSupplements(cards: Card[], sets: string[] = []) {
+  return addChampions(addSpecialCards(applyNasusSupplement(cards))).map((card) => (
+    sets.includes(card.set) ? { ...card, setOrder: sets.indexOf(card.set) } : card
+  ));
 }
 
 function applyNasusSupplement(cards: Card[]) {

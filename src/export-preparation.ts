@@ -12,8 +12,6 @@ export function wantedImageFilename(index: number, total: number, date = new Dat
   return `riftlist-wanted-${page}-of-${pageCount}-${date}.png`;
 }
 
-const SET_ORDER = ['Origins', 'Proving Grounds', 'Spiritforged', 'Unleashed', 'Vendetta', 'Radiance'];
-
 function compareText(left: string, right: string) {
   return left.localeCompare(right, undefined, { sensitivity: 'base' });
 }
@@ -48,16 +46,11 @@ function groupValue(field: Exclude<GroupField, 'none'>, item: WantedCard) {
   return item.card.type || 'Unknown type';
 }
 
-function compareGroups(field: Exclude<GroupField, 'none'>, left: string, right: string) {
+// Sets without a release position, such as K/DA and T1, come last by name.
+function compareGroups(field: Exclude<GroupField, 'none'>, left: [string, WantedCard[]], right: [string, WantedCard[]]) {
   if (field !== 'set') return 0;
-  const leftIndex = SET_ORDER.indexOf(left);
-  const rightIndex = SET_ORDER.indexOf(right);
-  if (leftIndex >= 0 || rightIndex >= 0) {
-    if (leftIndex < 0) return 1;
-    if (rightIndex < 0) return -1;
-    return leftIndex - rightIndex;
-  }
-  return compareText(left, right);
+  const order = ([, items]: [string, WantedCard[]]) => items[0]?.card.setOrder ?? Number.MAX_SAFE_INTEGER;
+  return order(left) - order(right) || compareText(left[0], right[0]);
 }
 
 function chunks<T>(items: T[], maximum: number) {
@@ -82,6 +75,6 @@ export function prepareExportPages(items: WantedCard[], preferences: Pick<Export
   }
 
   return [...groups.entries()]
-    .sort(([left], [right]) => compareGroups(preferences.groupBy as Exclude<GroupField, 'none'>, left, right))
+    .sort((left, right) => compareGroups(preferences.groupBy as Exclude<GroupField, 'none'>, left, right))
     .flatMap(([groupLabel, groupItems]) => chunks(groupItems, maximum).map((pageItems) => ({ items: pageItems, groupLabel })));
 }

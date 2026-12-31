@@ -9,6 +9,7 @@ RiftList is a static, mobile-first Riftbound trade-list maker. Paste a wanted li
 - Variant aliases: `(AA)` / `alt` for Alternate art, `(Sig)` for Signed Showcase, and `(ON)` for Overnumbered
 - Exact Riftbound card codes and full IDs, also as printed on the card: `KDA • 002*/005 • EN`, `RAD R02a`, or just `R02a`
 - K/DA, T1, signed Radiance, and special rune printings that the official gallery leaves out: `Agony's Embrace (KDA)`, `Galio, Indefatigable (T1S)`
+- Promo cards, only when asked for: `Ahri, Alluring (Promo)`, `Daughter of the Void (Metal)`, `Svellsongur (Judge)`, `Akali, Brash (Top 8)`, `Akali Gift of the Rift`; when several promos fit, it asks which one
 - Champion and set names without brackets: `Galio T1`, `Calm Rune VEN`, `kda evelynn`, `Evelynn (Sig)`; when several cards fit, it asks which one
 - Clear unmatched feedback with likely-name suggestions
 - Grid, list, and compact share layouts
@@ -35,13 +36,14 @@ The static output is written to `dist/`.
 
 ## Updating card data
 
-The checked-in catalog and thumbnails make deployed builds independent from a live API. The **Update Riftbound card data** workflow checks the official Riftbound gallery every Tuesday at 04:23 UTC. When card data changes, it validates the application, commits the updated snapshot and new thumbnails, and deploys the refreshed site.
+The checked-in catalog and thumbnails make deployed builds independent from a live API. The **Update Riftbound card data** workflow checks the official Riftbound gallery every Tuesday at 04:23 UTC. It also imports new promo cards from RiftHunt. When card data changes, it validates the application, commits the updated snapshot and new thumbnails, and deploys the refreshed site.
 
 Run the workflow manually from the GitHub Actions tab when a new gallery update should be checked immediately. For local maintenance, use:
 
 ```bash
 python scripts/fetch_cards.py
 pnpm run data:sync
+pnpm run promos:sync
 ```
 
 This fetches the latest official-gallery snapshot, normalizes the fields RiftList uses, and adds any missing 320-pixel WebP thumbnails. Unchanged catalogs keep their existing generation timestamp, so scheduled checks do not create empty update commits. See [DATA_SOURCES.md](./DATA_SOURCES.md) for source, rights, safeguards, and caching details.

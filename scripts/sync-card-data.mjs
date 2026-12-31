@@ -124,8 +124,11 @@ const workers = Array.from({ length: 12 }, async () => {
 await Promise.all(workers);
 
 const catalogCards = cards.map(({ thumbnailUrl: _thumbnailUrl, ...card }) => card);
+// The gallery has no release dates. New sets are appended when they first appear, which keeps release order.
+const sets = [...new Set([...(existingCatalog?.sets ?? []), ...cards.map((card) => card.set)])];
 const catalogChanged = !existingCatalog
   || existingCatalog.source !== SOURCE_URL
+  || JSON.stringify(existingCatalog.sets) !== JSON.stringify(sets)
   || JSON.stringify(existingCatalog.cards) !== JSON.stringify(catalogCards);
 
 await mkdir(dirname(outputPath), { recursive: true });
@@ -133,6 +136,7 @@ if (catalogChanged) {
   await writeFile(outputPath, `${JSON.stringify({
     source: SOURCE_URL,
     generatedAt: new Date().toISOString(),
+    sets,
     cards: catalogCards,
   })}\n`, 'utf8');
 }

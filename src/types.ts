@@ -20,6 +20,10 @@ export interface Card {
   /** The champion of a legend, whose name is only its title. */
   champion?: string;
   isSupplement?: boolean;
+  /** What kind of promo this is, such as "Promo" or "Metal promo". */
+  promo?: string;
+  /** Position of the set in release order. */
+  setOrder?: number;
   imageUrl: string;
   imagePath: string;
 }
@@ -27,6 +31,8 @@ export interface Card {
 export interface CardCatalog {
   source: string;
   generatedAt: string;
+  /** Set codes in release order. */
+  sets?: string[];
   cards: Card[];
 }
 

@@ -6,9 +6,6 @@ const VARIANT_ALIASES: Array<[RegExp, VariantRequest]> = [
   [/^(?:on|overnumbered|overnumber)$/i, 'overnumbered'],
 ];
 
-// "KDA 002" is a card code, not two copies of a card called KDA.
-const SPACED_CARD_CODE = /^#?(?:ogn|ogs|sfd|unl|ven|rad|kda|t1s|t1a)\s+\d{3}$/i;
-
 function readVariant(value: string): VariantRequest | undefined {
   return VARIANT_ALIASES.find(([pattern]) => pattern.test(value.trim()))?.[1];
 }
@@ -22,7 +19,7 @@ export function parseCardLine(rawLine: string, lineNumber = 1): ParsedLine | nul
   if (!value) return null;
 
   const leadingQuantity = value.match(/^(\d{1,3})(?:\s*[x×]\s*|\s+)(.+)$/i);
-  const trailingQuantity = SPACED_CARD_CODE.test(value) ? null : value.match(/^(.+?)\s+(\d{1,3})(?:\s*[x×])?\s*$/i);
+  const trailingQuantity = value.match(/^(.+?)\s+(\d{1,3})(?:\s*[x×])?\s*$/i);
   const quantity = Math.min(999, Math.max(1, Number(leadingQuantity?.[1] ?? trailingQuantity?.[2] ?? 1)));
   value = (leadingQuantity?.[2] ?? trailingQuantity?.[1] ?? value).trim();
 

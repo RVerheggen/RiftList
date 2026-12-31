@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { access, readFile } from 'node:fs/promises';
 import { applyCatalogSupplements } from '../src/catalog.ts';
+import promoCards from '../src/promo-cards.json' with { type: 'json' };
 import { SPECIAL_CARDS } from '../src/special-cards.ts';
 import { cardVariantLabel, formatExportedWantedText, formatWantedText, matchCard, printingLine } from '../src/matcher.ts';
 import { parseCardLine, variantLabel } from '../src/parser.ts';
 import { prepareExportPages, wantedImageFilename } from '../src/export-preparation.ts';
 
 const rawCatalog = JSON.parse(await readFile(new URL('../public/data/cards.json', import.meta.url), 'utf8'));
-const cards = applyCatalogSupplements(rawCatalog.cards);
+const cards = applyCatalogSupplements(rawCatalog.cards, rawCatalog.sets);
 
 test('Sig requests the Signed Showcase printing by a shortened card name', () => {
   const parsed = parseCardLine('1x Curator of the Sands (Sig)');
@@ -150,9 +151,9 @@ test('export preparation keeps groups on separate pages and uses the first domai
 });
 
 test('set grouping follows Riftbound release order', () => {
-  const cards = [wantedCard('Vendetta', { setName: 'Vendetta' }), wantedCard('Unleashed', { setName: 'Unleashed' }), wantedCard('Origins', { setName: 'Origins' })];
+  const cards = [['K/DA'], ['Legacy', 6], ['Radiance', 5], ['Vendetta', 4], ['Origins', 0]].map(([setName, setOrder]) => wantedCard(setName, { setName, setOrder }));
   const pages = prepareExportPages(cards, { style: 'grid', cardsPerImage: { grid: 12, list: 8, compact: 16 }, sortBy: 'input', groupBy: 'set' });
-  assert.deepEqual(pages.map((page) => page.groupLabel), ['Origins', 'Unleashed', 'Vendetta']);
+  assert.deepEqual(pages.map((page) => page.groupLabel), ['Origins', 'Vendetta', 'Radiance', 'Legacy', 'K/DA']);
 });
 
 function matchedCode(line) {
@@ -184,15 +185,15 @@ test('a rune number without a set is shown as an uncertain match', () => {
 });
 
 test('a spaced card code is not read as a quantity', () => {
-  assert.equal(parseCardLine('KDA 002')?.quantity, 1);
+  assert.equal(matchCard(parseCardLine('KDA 002'), cards).parsed.quantity, 1);
   assert.equal(matchedCode('KDA 002'), 'KDA-002*/005');
   assert.equal(parseCardLine('2x KDA 002')?.quantity, 2);
 });
 
 test('special printings never replace the printing a line matched without them', () => {
-  const special = new Set(SPECIAL_CARDS.map((card) => card.id));
+  const special = new Set([...SPECIAL_CARDS, ...promoCards].map((card) => card.id));
   const regular = cards.filter((card) => !special.has(card.id));
-  for (const name of new Set(SPECIAL_CARDS.map((card) => card.name))) {
+  for (const name of new Set([...SPECIAL_CARDS, ...promoCards].map((card) => card.name))) {
     for (const variant of ['', ' (AA)', ' (Sig)', ' (ON)']) {
       const parsed = parseCardLine(`${name}${variant}`);
       const before = matchCard(parsed, regular).card;
@@ -270,4 +271,68 @@ test('every legend has one champion, including special printings', () => {
     assert.equal(champions.get(card.name) ?? card.champion, card.champion, card.publicCode);
     champions.set(card.name, card.champion);
   }
+});
+
+test('promos are only picked when the line asks for one', () => {
+  const cases = {
+    'Ahri, Alluring': ['OGN-066/298', undefined],
+    'Ahri, Alluring (Promo)': ['OGN-066/298', 'Launch Exclusive promo'],
+    'Daughter of the Void (Metal)': ['OGN-247/298', 'Metal promo'],
+    'Daughter of the Void metal': ['OGN-247/298', 'Metal promo'],
+    'Svellsongur (Judge)': ['SFD-059/221', 'Judge promo'],
+    'Akali, Brash (Top 8)': ['RAD-015/167', 'Top 8 promo'],
+    'Akali Gift of the Rift': ['VEN-139a/166', 'Gift of the Rift promo'],
+    'Rogue Assassin (Gift of the Rift)': ['VEN-139a/166', 'Gift of the Rift promo'],
+    'Calm Rune Gift of the Rift': ['RAD-R02c', 'Gift of the Rift promo'],
+    'Rogue Assassin (Metal)': ['VEN-139/166', 'Metal promo'],
+    'OGN-247': ['OGN-247/298', undefined],
+    'Ultrasoft Poro (SGN)': ['SGN-003/003', 'Promo'],
+  };
+  for (const [line, [code, promo]] of Object.entries(cases)) {
+    const card = matchCard(parseCardLine(line), cards).card;
+    assert.deepEqual([card?.publicCode, card?.promo], [code, promo], line);
+  }
+});
+
+test('several promos of one card are offered as a choice', () => {
+  const choices = (line) => matchCard(parseCardLine(line), cards);
+  const labels = (line) => choices(line).suggestions.map((card) => `${card.publicCode} ${card.promo}`).sort();
+  for (const line of ['Rogue Assassin (Promo)', 'Rogue Assassin promo', 'Akali, Rogue Assassin (Promo)']) {
+    assert.equal(choices(line).severalFit, true, line);
+    assert.deepEqual(labels(line), ['VEN-139/166 Metal promo', 'VEN-139a/166 Gift of the Rift promo'], line);
+  }
+  assert.ok(labels('Akali promo').includes('VEN-139a/166 Gift of the Rift promo'));
+  assert.ok(labels('Akali promo').includes('RAD-015/167 Champion promo'));
+  assert.equal(choices('Rogue Assassin').card?.promo, undefined);
+});
+
+test('promo text names the kind of promo', () => {
+  const card = matchCard(parseCardLine('Daughter of the Void (Metal)'), cards).card;
+  assert.match(formatWantedText([{ card, quantity: 1, fuzzySources: [] }], []), /1x Daughter of the Void · OGN-247\/298 · Metal promo/);
+});
+
+test('every promo has a bundled image', async () => {
+  assert.ok(promoCards.length > 0);
+  for (const card of promoCards) await access(new URL(`../public/${card.imagePath}`, import.meta.url));
+});
+
+test('a new set works without code changes', () => {
+  const rune = rawCatalog.cards.find((card) => card.id === 'ven-r02');
+  const legacy = (number, suffix = '') => ({
+    ...rune, id: `lgc-${number}${suffix}`, code: `LGC-${number}${suffix}`, publicCode: `LGC-${number}${suffix}`, set: 'LGC', setName: 'Legacy',
+    isAltArt: Boolean(suffix), isVariant: Boolean(suffix),
+  });
+  const withLegacy = applyCatalogSupplements(
+    [...rawCatalog.cards, legacy('R02'), legacy('R02', 'a'), { ...legacy('056'), publicCode: 'LGC-056/239' }],
+    [...rawCatalog.sets, 'LGC'],
+  );
+  const cases = {
+    'Calm Rune LGC': 'LGC-R02',
+    'Legacy Calm Rune': 'LGC-R02',
+    'LGC 056': 'LGC-056/239',
+    '#R02a': 'LGC-R02a',
+    'Calm Rune': 'OGN-042/298',
+    'Calm Rune (AA)': 'OGN-042a/298',
+  };
+  for (const [line, code] of Object.entries(cases)) assert.equal(matchCard(parseCardLine(line), withLegacy).card?.publicCode, code, line);
 });

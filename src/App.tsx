@@ -99,7 +99,7 @@ function UnmatchedNotice({ result, onSuggestion }: { result: MatchResult; onSugg
         <div className="suggestions">
           <span>Try:</span>
           {result.suggestions.map((card) => (
-            <button type="button" key={card.id} onClick={() => onSuggestion(result, card)}>{result.severalFit ? `${card.name} · ${card.publicCode}` : card.name}</button>
+            <button type="button" key={card.id} onClick={() => onSuggestion(result, card)}>{result.severalFit ? [card.name, card.publicCode, card.promo].filter(Boolean).join(' · ') : card.name}</button>
           ))}
         </div>
       )}
@@ -128,7 +128,7 @@ export default function App() {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json() as Promise<CardCatalog>;
       })
-      .then((data) => setCatalog({ ...data, cards: applyCatalogSupplements(data.cards) }))
+      .then((data) => setCatalog({ ...data, cards: applyCatalogSupplements(data.cards, data.sets) }))
       .catch((error) => {
         console.error('Failed to load bundled card catalog', { url: catalogUrl.toString(), error });
         setCatalogError('The card catalog could not be loaded.');
@@ -338,6 +338,7 @@ export default function App() {
               <div><b>OGN-202</b> Card code</div>
               <div><b>KDA, T1</b> Collector sets</div>
               <div><b>R02a</b> Rune number</div>
+              <div><b>Promo, Metal</b> Promo cards</div>
             </div>
           </details>
         </div>
