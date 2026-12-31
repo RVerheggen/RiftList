@@ -17,6 +17,8 @@ export interface Card {
   isSigned: boolean;
   isVariant: boolean;
   aliases?: string[];
+  /** The champion of a legend, whose name is only its title. */
+  champion?: string;
   isSupplement?: boolean;
   imageUrl: string;
   imagePath: string;
@@ -45,6 +47,8 @@ export interface MatchResult {
   card?: Card;
   kind: 'exact' | 'fuzzy' | 'unmatched';
   suggestions: Card[];
+  /** The suggestions are specific printings that all fit the line. */
+  severalFit?: boolean;
   message?: string;
 }
 

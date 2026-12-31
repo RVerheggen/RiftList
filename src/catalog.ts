@@ -15,8 +15,17 @@ function addSpecialCards(cards: Card[]) {
   )).map((card) => ({ ...card, isSupplement: true }))];
 }
 
+// Supplements take the champion from the gallery's printing of the same legend.
+function addChampions(cards: Card[]) {
+  const champions = new Map(cards.flatMap((card) => card.champion ? [[card.name, card.champion] as const] : []));
+  return cards.map((card) => {
+    const champion = card.type === 'Legend' && !card.champion && champions.get(card.name);
+    return champion ? { ...card, champion } : card;
+  });
+}
+
 export function applyCatalogSupplements(cards: Card[]) {
-  return addSpecialCards(applyNasusSupplement(cards));
+  return addChampions(addSpecialCards(applyNasusSupplement(cards)));
 }
 
 function applyNasusSupplement(cards: Card[]) {

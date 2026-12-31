@@ -6,7 +6,7 @@ RiftList ships a normalized snapshot at `public/data/cards.json` and optimized W
 
 ## Upstream data
 
-The snapshot is extracted directly from Riot’s public [Riftbound card gallery](https://playriftbound.com/en-us/card-gallery/). `scripts/fetch_cards.py` reads the card records embedded in the gallery’s Next.js page data and writes a temporary local `scripts/cards.json`; it is based on the approach published by [slimtreble/Riftbound-card-data](https://github.com/slimtreble/Riftbound-card-data). The sync script keeps only the fields needed for matching, display, and export.
+The snapshot is extracted directly from Riot’s public [Riftbound card gallery](https://playriftbound.com/en-us/card-gallery/). `scripts/fetch_cards.py` reads the card records embedded in the gallery’s Next.js page data and writes a temporary local `scripts/cards.json`; it is based on the approach published by [slimtreble/Riftbound-card-data](https://github.com/slimtreble/Riftbound-card-data). The sync script keeps only the fields needed for matching, display, and export. Legends are named by title only, so their champion is stored separately, taken from the last gallery tag.
 
 The repository’s `scripts/sync-card-data.mjs` script:
 

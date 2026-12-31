@@ -9,6 +9,7 @@ RiftList is a static, mobile-first Riftbound trade-list maker. Paste a wanted li
 - Variant aliases: `(AA)` / `alt` for Alternate art, `(Sig)` for Signed Showcase, and `(ON)` for Overnumbered
 - Exact Riftbound card codes and full IDs, also as printed on the card: `KDA • 002*/005 • EN`, `RAD R02a`, or just `R02a`
 - K/DA, T1, signed Radiance, and special rune printings that the official gallery leaves out: `Agony's Embrace (KDA)`, `Galio, Indefatigable (T1S)`
+- Champion and set names without brackets: `Galio T1`, `Calm Rune VEN`, `kda evelynn`, `Evelynn (Sig)`; when several cards fit, it asks which one
 - Clear unmatched feedback with likely-name suggestions
 - Grid, list, and compact share layouts
 - Copyable plain text plus client-side PNG export

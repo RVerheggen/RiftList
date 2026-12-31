@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyCatalogSupplements } from './catalog';
 import { createWantedImages, downloadWantedImages } from './exporter';
 import { prepareExportPages, wantedImageFilename } from './export-preparation';
-import { aggregateMatches, cardVariantLabel, formatExportedWantedText, formatWantedText, matchCardList } from './matcher';
+import { aggregateMatches, cardVariantLabel, formatExportedWantedText, formatWantedText, matchCardList, printingLine } from './matcher';
 import { parseCardList } from './parser';
 import type { Card, CardCatalog, ExportPreferences, GroupField, MatchResult, OutputStyle, SortField } from './types';
 
@@ -99,7 +99,7 @@ function UnmatchedNotice({ result, onSuggestion }: { result: MatchResult; onSugg
         <div className="suggestions">
           <span>Try:</span>
           {result.suggestions.map((card) => (
-            <button type="button" key={card.id} onClick={() => onSuggestion(result, card)}>{card.name}</button>
+            <button type="button" key={card.id} onClick={() => onSuggestion(result, card)}>{result.severalFit ? `${card.name} · ${card.publicCode}` : card.name}</button>
           ))}
         </div>
       )}
@@ -224,7 +224,9 @@ export default function App() {
     const suffix = result.parsed.variant === 'alternate-art' ? ' (AA)'
       : result.parsed.variant === 'signed-showcase' ? ' (Sig)'
       : result.parsed.variant === 'overnumbered' ? ' (ON)' : '';
-    lines[result.parsed.lineNumber - 1] = `${result.parsed.quantity}x ${card.name}${suffix}`;
+    lines[result.parsed.lineNumber - 1] = result.severalFit
+      ? printingLine(card, result.parsed.quantity)
+      : `${result.parsed.quantity}x ${card.name}${suffix}`;
     const updated = lines.join('\n');
     setInput(updated);
     setSubmitted(updated);

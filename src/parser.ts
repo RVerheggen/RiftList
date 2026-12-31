@@ -27,18 +27,21 @@ export function parseCardLine(rawLine: string, lineNumber = 1): ParsedLine | nul
   value = (leadingQuantity?.[2] ?? trailingQuantity?.[1] ?? value).trim();
 
   const notes: string[] = [];
-  while (true) {
+  const takeNotes = () => {
     const noteMatch = value.match(/\s*\(([^()]*)\)\s*$/);
-    if (!noteMatch) break;
+    if (!noteMatch) return;
     notes.unshift(...noteMatch[1].replace(/k\/da/gi, 'KDA').split(/[,/|]/).map((note) => note.trim()).filter(Boolean));
     value = value.slice(0, noteMatch.index).trim();
-  }
+    takeNotes();
+  };
+  takeNotes();
 
   let trailingVariant: VariantRequest | undefined;
   const variantSuffix = value.match(/\s+(aa|alt|alternate\s+art|sig|signature|signed(?:\s+showcase)?|on|overnumbered|overnumber)\s*$/i);
   if (variantSuffix) {
     trailingVariant = readVariant(variantSuffix[1]);
     value = value.slice(0, variantSuffix.index).trim();
+    takeNotes(); // "Calm Rune (VEN) AA"
   }
 
   const variant = notes.map(readVariant).find(Boolean) ?? trailingVariant;

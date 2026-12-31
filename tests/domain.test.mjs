@@ -3,7 +3,7 @@ import test from 'node:test';
 import { access, readFile } from 'node:fs/promises';
 import { applyCatalogSupplements } from '../src/catalog.ts';
 import { SPECIAL_CARDS } from '../src/special-cards.ts';
-import { cardVariantLabel, formatExportedWantedText, formatWantedText, matchCard } from '../src/matcher.ts';
+import { cardVariantLabel, formatExportedWantedText, formatWantedText, matchCard, printingLine } from '../src/matcher.ts';
 import { parseCardLine, variantLabel } from '../src/parser.ts';
 import { prepareExportPages, wantedImageFilename } from '../src/export-preparation.ts';
 
@@ -213,4 +213,61 @@ test('a special printing is skipped once the gallery supplies it', () => {
   const supplied = { ...SPECIAL_CARDS[0], id: 'gallery-id' };
   const merged = applyCatalogSupplements([...rawCatalog.cards, supplied]);
   assert.deepEqual(merged.filter((card) => card.publicCode === supplied.publicCode).map((card) => card.id), ['gallery-id']);
+});
+
+test('champion and set names without brackets match when one card fits', () => {
+  const cases = {
+    'Galio T1': 'T1A-003/005',
+    't1 galio': 'T1A-003/005',
+    'Galio T1S sig': 'T1S-003*/005',
+    'kda evelynn': 'KDA-002*/005',
+    'Evelyn KDA': 'KDA-002*/005',
+    'Kaisa K/DA': 'KDA-003*/005',
+    'Evelynn (Sig)': 'RAD-175*/167',
+  };
+  for (const [line, code] of Object.entries(cases)) {
+    const result = matchCard(parseCardLine(line), cards);
+    assert.equal(result.card?.publicCode, code, line);
+    assert.equal(result.kind, 'fuzzy', line);
+  }
+  assert.equal(matchedCode('Galio'), 'UNL-171/219');
+});
+
+test('a set name works the same with and without brackets', () => {
+  const cases = {
+    'Calm Rune VEN': 'VEN-R02',
+    'VEN Calm Rune': 'VEN-R02',
+    'Calm Rune Vendetta 2x': 'VEN-R02',
+    'Calm Rune VEN AA': 'VEN-R02a',
+    'Calm Rune (VEN) AA': 'VEN-R02a',
+    'Galio, Indefatigable T1': 'T1A-003/005',
+    "Agony's Embrace KDA": 'KDA-002*/005',
+  };
+  for (const [line, code] of Object.entries(cases)) assert.equal(matchedCode(line), code, line);
+  assert.equal(matchCard(parseCardLine('Kaynn, Unleashed'), cards).card?.name, 'Kayn, Unleashed');
+});
+
+test('a champion with several fitting cards is offered as a choice', () => {
+  const result = matchCard(parseCardLine('3 Ahri (Sig)'), cards);
+  assert.equal(result.kind, 'unmatched');
+  assert.equal(result.severalFit, true);
+  assert.deepEqual(result.suggestions.map((card) => card.publicCode).sort(), ['OGN-303*/298', 'SFD-227*/221']);
+});
+
+test('picking a suggested printing selects exactly that printing', () => {
+  for (const card of cards) {
+    const parsed = parseCardLine(printingLine(card, 3));
+    const result = matchCard(parsed, cards);
+    assert.equal(result.card?.id, card.id, parsed.original);
+    assert.equal(parsed.quantity, 3);
+  }
+});
+
+test('every legend has one champion, including special printings', () => {
+  const champions = new Map();
+  for (const card of cards.filter((candidate) => candidate.type === 'Legend')) {
+    assert.ok(card.champion, card.publicCode);
+    assert.equal(champions.get(card.name) ?? card.champion, card.champion, card.publicCode);
+    champions.set(card.name, card.champion);
+  }
 });

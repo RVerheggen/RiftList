@@ -79,6 +79,13 @@ def to_text(body):
     return "\n".join(l.strip() for l in t.split("\n") if l.strip())
 
 
+def champion_of(c):
+    """Legends are named by title only; their last tag is the champion."""
+    types = [t["label"] for t in (val(c, "cardType", "type") or [])]
+    tags = val(c, "tags", "tags") or []
+    return tags[-1] if "Legend" in types and tags else ""
+
+
 def flatten(c):
     code = c.get("publicCode") or ""
     head = code.split("/")[0]
@@ -97,6 +104,7 @@ def flatten(c):
         "setName": val(c, "set", "value", "label"),
         "collectorNumber": c.get("collectorNumber"),
         "name": full_name,
+        "champion": champion_of(c),
         "type": " / ".join(t["label"] for t in (val(c, "cardType", "type") or [])),
         "rarity": val(c, "rarity", "value", "label"),
         "domains": [d["label"] for d in (val(c, "domain", "values") or [])],

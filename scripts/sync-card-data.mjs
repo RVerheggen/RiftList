@@ -53,6 +53,7 @@ const normalizedCards = sourceCards.map((card) => {
     setName: String(card.setName ?? ''),
     collectorNumber: Number(card.collectorNumber ?? 0),
     name: String(card.name ?? ''),
+    ...(card.champion ? { champion: String(card.champion) } : {}),
     type: String(card.type ?? ''),
     rarity: String(card.rarity ?? ''),
     domains: Array.isArray(card.domains) ? card.domains.map((domain) => String(domain)).filter(Boolean) : [],

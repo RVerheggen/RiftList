@@ -1,6 +1,6 @@
 import type { Card, MatchResult, ParsedLine, WantedCard } from './types';
 import type { ExportPage } from './export-preparation';
-import { variantLabel } from './parser.ts';
+import { parseCardLine, variantLabel } from './parser.ts';
 
 export function normalize(value: string) {
   return value
@@ -130,6 +130,58 @@ function similarity(query: string, candidate: string) {
   return Math.max(editScore, editScore * 0.72 + tokenScore * 0.28, containment);
 }
 
+const SET_WORDS = 'k/da|kda|t1s|t1a|t1|ogn|ogs|sfd|unl|ven|rad|origins|proving grounds|spiritforged|unleashed|vendetta|radiance';
+const LEADING_SET = new RegExp(`^(${SET_WORDS})\\s+(.+)$`, 'i');
+const TRAILING_SET = new RegExp(`^(.+?)\\s+(${SET_WORDS})$`, 'i');
+
+// Reads a set named without brackets: "Galio T1", "kda evelynn".
+function readLooseSet(parsed: ParsedLine): ParsedLine | undefined {
+  if (parsed.setHint) return undefined;
+  const leading = parsed.name.match(LEADING_SET);
+  const trailing = parsed.name.match(TRAILING_SET);
+  const [set, rest] = leading ? [leading[1], leading[2]] : trailing ? [trailing[2], trailing[1]] : [];
+  const line = rest && parseCardLine(rest);
+  if (!set || !line) return undefined;
+  return { ...parsed, name: line.name, variant: parsed.variant ?? line.variant, setHint: line.setHint ?? set.replace('/', '') };
+}
+
+function championOf(card: Card) {
+  if (card.champion) return normalize(card.champion);
+  return card.type === 'Unit' && card.name.includes(', ') ? normalize(card.name.split(', ')[0]) : '';
+}
+
+function championCards(name: string, cards: Card[]) {
+  const query = normalize(name);
+  const champions = [...new Set(cards.map(championOf).filter(Boolean))]
+    .map((champion) => ({ champion, score: 1 - levenshtein(query, champion) / Math.max(query.length, champion.length, 1) }))
+    .sort((left, right) => right.score - left.score);
+  const [best] = champions;
+  return best && best.score >= 0.8 ? cards.filter((card) => championOf(card) === best.champion) : [];
+}
+
+// For lines that name a champion or a set loosely. It matches when one card fits and asks when several do.
+function matchLoosely(parsed: ParsedLine, cards: Card[]): MatchResult | undefined {
+  const withSet = readLooseSet(parsed);
+  const request = withSet ?? parsed;
+  const options = uniqueNames(championCards(request.name, cards))
+    .map((candidate) => preferPrinting(cards.filter((card) => card.name === candidate.name), request))
+    .filter((card) => card !== undefined);
+
+  if (options.length === 1) return { parsed, card: options[0], kind: 'fuzzy', suggestions: [] };
+  if (options.length) {
+    return { parsed, kind: 'unmatched', suggestions: options, severalFit: true, message: 'Several cards fit. Pick the one you want.' };
+  }
+
+  const result = withSet && matchCard(withSet, cards);
+  return result?.card ? { ...result, parsed } : undefined;
+}
+
+// A line that picks exactly this printing. Names with brackets, like "Recruit (DE)", would be read as notes.
+export function printingLine(card: Card, quantity: number) {
+  if (card.name.includes('(')) return `${quantity}x ${card.publicCode}`;
+  return `${quantity}x ${card.name} (${card.publicCode.split('/')[0]})`;
+}
+
 function uniqueNames(cards: Card[]) {
   const seen = new Set<string>();
   return cards.filter((card) => {
@@ -158,8 +210,8 @@ export function matchCard(parsed: ParsedLine, cards: Card[]): MatchResult {
     };
   }
 
-  const looseMatch = preferPrinting(matchLooseCode(parsed.name, cards), parsed);
-  if (looseMatch) return { parsed, card: looseMatch, kind: 'exact', suggestions: [] };
+  const codeMatch = preferPrinting(matchLooseCode(parsed.name, cards), parsed);
+  if (codeMatch) return { parsed, card: codeMatch, kind: 'exact', suggestions: [] };
 
   const runeMatch = matchRuneNumber(parsed.name, cards)
     .find((card) => hasRequestedVariant(card, parsed) && matchesSet(card, parsed.setHint));
@@ -170,13 +222,21 @@ export function matchCard(parsed: ParsedLine, cards: Card[]): MatchResult {
     .sort((left, right) => right.score - left.score || left.card.name.localeCompare(right.card.name));
 
   const bestName = ranked[0];
+  // A named set beats a similar name, so "Calm Rune VEN" is not the Origins rune. In "Kayn, Unleashed" it is the name.
+  const looseSet = readLooseSet(parsed)?.setHint;
+  const setIsInName = bestName?.score >= 0.8 && looseSet && normalize(bestName.card.name).split(' ').includes(normalize(looseSet));
+  if (looseSet && !setIsInName) {
+    const looseMatch = matchLoosely(parsed, cards);
+    if (looseMatch) return looseMatch;
+  }
+
   if (bestName && bestName.score >= 0.8) {
     const sameName = cards.filter((card) => normalize(card.name) === normalize(bestName.card.name));
     const card = preferPrinting(sameName, parsed);
     if (card) return { parsed, card, kind: 'fuzzy', suggestions: ranked.slice(1, 4).map(({ card: suggestion }) => suggestion) };
   }
 
-  return {
+  return matchLoosely(parsed, cards) ?? {
     parsed,
     kind: 'unmatched',
     suggestions: ranked.filter(({ score }) => score >= 0.35).slice(0, 3).map(({ card }) => card),
