@@ -1,3 +1,4 @@
+import { SPECIAL_CARDS } from './special-cards.ts';
 import type { Card } from './types';
 
 const NASUS_FULL_NAME = 'Nasus, Curator of the Sands';
@@ -7,7 +8,18 @@ function withAlias(card: Card, alias: string) {
   return { ...card, aliases: [...new Set([...(card.aliases ?? []), alias])] };
 }
 
+function addSpecialCards(cards: Card[]) {
+  const known = new Set(cards.flatMap((card) => [card.id, card.publicCode].map((value) => value.toLocaleLowerCase())));
+  return [...cards, ...SPECIAL_CARDS.filter((card) => (
+    !known.has(card.id) && !known.has(card.publicCode.toLocaleLowerCase())
+  )).map((card) => ({ ...card, isSupplement: true }))];
+}
+
 export function applyCatalogSupplements(cards: Card[]) {
+  return addSpecialCards(applyNasusSupplement(cards));
+}
+
+function applyNasusSupplement(cards: Card[]) {
   const cardsWithAliases = cards.map((card) => {
     const isNasusCurator = card.set === 'VEN'
       && [145, 192].includes(card.collectorNumber)

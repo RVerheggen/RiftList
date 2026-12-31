@@ -12,7 +12,7 @@ export function wantedImageFilename(index: number, total: number, date = new Dat
   return `riftlist-wanted-${page}-of-${pageCount}-${date}.png`;
 }
 
-const SET_ORDER = ['Origins', 'Proving Grounds', 'Spiritforged', 'Unleashed', 'Vendetta'];
+const SET_ORDER = ['Origins', 'Proving Grounds', 'Spiritforged', 'Unleashed', 'Vendetta', 'Radiance'];
 
 function compareText(left: string, right: string) {
   return left.localeCompare(right, undefined, { sensitivity: 'base' });

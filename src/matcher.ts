@@ -49,13 +49,56 @@ function matchesSet(card: Card, setHint?: string) {
   return [card.set, card.setName, card.code, card.publicCode].some((value) => normalize(value).includes(hint));
 }
 
+// Gallery printings come first, so special printings are only picked when the line asks for them.
+const COLLECTOR_SETS = new Set(['KDA', 'T1A', 'T1S']);
+
+function specialRank(card: Card) {
+  if (COLLECTOR_SETS.has(card.set)) return 2;
+  return card.isSupplement ? 1 : 0;
+}
+
 function preferPrinting(cards: Card[], parsed: ParsedLine) {
   const eligible = cards.filter((card) => hasRequestedVariant(card, parsed) && matchesSet(card, parsed.setHint));
   const pool = eligible.length ? eligible : [];
   return [...pool].sort((left, right) => {
+    const specialOrder = specialRank(left) - specialRank(right);
+    if (specialOrder) return specialOrder;
     if (!parsed.variant && left.isVariant !== right.isVariant) return left.isVariant ? 1 : -1;
     return left.set.localeCompare(right.set) || left.collectorNumber - right.collectorNumber;
   })[0];
+}
+
+const RUNE_CODE = /^(.*?)[\s#-]*\b(r0\d[a-z]?)$/i;
+const SET_ORDER = ['OGN', 'OGS', 'SFD', 'UNL', 'VEN', 'RAD'];
+
+function newestFirst(left: Card, right: Card) {
+  const age = (card: Card) => SET_ORDER.indexOf(card.set) < 0 ? SET_ORDER.length : SET_ORDER.indexOf(card.set);
+  return age(right) - age(left);
+}
+
+// Codes as printed on the card or typed loosely: "KDA • 002*/005 • EN", "#RAD R02a", "T1S 003*".
+function matchLooseCode(value: string, cards: Card[]) {
+  const typed = value.toLocaleLowerCase()
+    .replace(/^#/, '')
+    .replace(/(?:[\s•·]+(?:p|en))+$/, '')
+    .trim()
+    .replace(/[\s•·-]+/g, '-');
+  const codes = (card: Card) => {
+    const code = card.publicCode.toLocaleLowerCase();
+    return [code, code.split('/')[0]];
+  };
+  const exact = cards.filter((card) => codes(card).includes(typed));
+  return exact.length ? exact : cards.filter((card) => codes(card).some((code) => code.replace('*', '') === typed));
+}
+
+// A rune number without its set ("#R02a", "Calm Rune R02a") exists in several sets.
+function matchRuneNumber(value: string, cards: Card[]) {
+  const [, name, number] = value.trim().match(RUNE_CODE) ?? [];
+  if (!number) return [];
+  return cards
+    .filter((card) => card.type === 'Rune' && card.code.toLocaleLowerCase().endsWith(`-${number.toLocaleLowerCase()}`))
+    .filter((card) => !normalize(name) || hasExactName(card, normalize(name)))
+    .sort(newestFirst);
 }
 
 function levenshtein(left: string, right: string) {
@@ -114,6 +157,13 @@ export function matchCard(parsed: ParsedLine, cards: Card[]): MatchResult {
       message: requested ? `The card exists, but no ${requested} printing was found.` : undefined,
     };
   }
+
+  const looseMatch = preferPrinting(matchLooseCode(parsed.name, cards), parsed);
+  if (looseMatch) return { parsed, card: looseMatch, kind: 'exact', suggestions: [] };
+
+  const runeMatch = matchRuneNumber(parsed.name, cards)
+    .find((card) => hasRequestedVariant(card, parsed) && matchesSet(card, parsed.setHint));
+  if (runeMatch) return { parsed, card: runeMatch, kind: parsed.setHint ? 'exact' : 'fuzzy', suggestions: [] };
 
   const ranked = uniqueNames(cards)
     .map((card) => ({ card, score: bestNameSimilarity(card, normalizedName) }))

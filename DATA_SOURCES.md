@@ -23,6 +23,14 @@ The upstream snapshot can briefly lag newly released special printings. RiftList
 
 The current supplement is Vendetta `VEN-192*/166`, **Nasus, Curator of the Sands (Signed Showcase)**. Its printing metadata is corroborated by the public [Rift Atlas entry](https://riftatlas.com/card/VEN-192S), and its bundled preview comes from the public [TCGplayer image](https://tcgplayer-cdn.tcgplayer.com/product/709304_in_1000x1000.jpg). The ordinary `VEN-192/166` artwork remains sourced through the normal Riot gallery pipeline.
 
+`src/special-cards.ts` holds the other printings that the gallery leaves out. Codes were checked against the numbers printed on the card images. A printing is skipped automatically once the gallery supplies the same ID or code.
+
+- **K/DA Couture Collection** (`KDA`), **signed Radiance cards**, and **alternate and promo runes**: listed by the public [RiftHunt API](https://rifthunt.com/api/), with images from RiftHunt and TCGplayer. RiftHunt lists the runes from the Gift of the Rift bundle as `GRFT`, but the cards print `RAD R01c` to `RAD R06c`, so RiftList uses the printed code.
+- **T1 Signature Edition** (`T1S`) and **T1 Player Bundle** (`T1A`): listed by [RiftCompare](https://riftcompare.com/guides/riftbound-t1-cards) and [OpenRift](https://openrift.app/sets/T1S), with images from RiftCompare. Only the signed Galio has its own signed image. The other four signed T1 cards show the unsigned image, which has the same artwork.
+- **`SFD-119a/221`**, Jax, Unrelenting: dropped out of the gallery in December 2026, so it is kept here.
+
+The promo runes `UNL-R03b`, `UNL-R04b`, and `UNL-R06b` show the matching Spiritforged image, because no Unleashed scan was available. To add a printing, put a 320-pixel WebP in `public/images/`, add an entry to `src/special-cards.ts`, and run `pnpm test`.
+
 ## Refresh policy
 
 The **Update Riftbound card data** GitHub Actions workflow runs every Tuesday at 04:23 UTC and can also be started manually. It synchronizes the catalog, runs the tests and production build, commits only changed catalog assets, and deploys the refreshed Pages site. Existing thumbnails are reused when their image hash is unchanged.

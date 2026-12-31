@@ -17,6 +17,7 @@ export interface Card {
   isSigned: boolean;
   isVariant: boolean;
   aliases?: string[];
+  isSupplement?: boolean;
   imageUrl: string;
   imagePath: string;
 }

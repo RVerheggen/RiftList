@@ -84,7 +84,7 @@ def flatten(c):
     head = code.split("/")[0]
     suffix = head.split("-", 1)[1] if "-" in head else ""
     signed = "*" in code
-    alt = bool(re.match(r"^\d+[a-z]$", suffix))
+    alt = bool(re.match(r"^R?\d+[a-z]$", suffix))
     body = val(c, "text", "richText", "body") or ""
     name = c.get("name") or ""
     subtitle = c.get("subtitle") or ""

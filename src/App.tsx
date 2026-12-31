@@ -334,6 +334,8 @@ export default function App() {
               <div><b>Sig</b> Signed Showcase</div>
               <div><b>ON</b> Overnumbered</div>
               <div><b>OGN-202</b> Card code</div>
+              <div><b>KDA, T1</b> Collector sets</div>
+              <div><b>R02a</b> Rune number</div>
             </div>
           </details>
         </div>

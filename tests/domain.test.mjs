@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { applyCatalogSupplements } from '../src/catalog.ts';
+import { SPECIAL_CARDS } from '../src/special-cards.ts';
 import { cardVariantLabel, formatExportedWantedText, formatWantedText, matchCard } from '../src/matcher.ts';
 import { parseCardLine, variantLabel } from '../src/parser.ts';
 import { prepareExportPages, wantedImageFilename } from '../src/export-preparation.ts';
@@ -152,4 +153,64 @@ test('set grouping follows Riftbound release order', () => {
   const cards = [wantedCard('Vendetta', { setName: 'Vendetta' }), wantedCard('Unleashed', { setName: 'Unleashed' }), wantedCard('Origins', { setName: 'Origins' })];
   const pages = prepareExportPages(cards, { style: 'grid', cardsPerImage: { grid: 12, list: 8, compact: 16 }, sortBy: 'input', groupBy: 'set' });
   assert.deepEqual(pages.map((page) => page.groupLabel), ['Origins', 'Unleashed', 'Vendetta']);
+});
+
+function matchedCode(line) {
+  return matchCard(parseCardLine(line), cards).card?.publicCode;
+}
+
+test('K/DA, T1, signed Radiance, and special rune printings can be requested', () => {
+  const cases = {
+    "Agony's Embrace (KDA)": 'KDA-002*/005',
+    "Evelynn, Agony's Embrace (K/DA)": 'KDA-002*/005',
+    'KDA • 002*/005 • EN': 'KDA-002*/005',
+    'Packed Amphitheater (KDA)': 'KDA-005/005',
+    'Galio, Indefatigable (T1A)': 'T1A-003/005',
+    'Galio, Indefatigable (T1S)': 'T1S-003/005',
+    'Galio, Indefatigable (T1S) (Sig)': 'T1S-003*/005',
+    'T1S • 003*/005 • EN': 'T1S-003*/005',
+    "Agony's Embrace (Sig)": 'RAD-175*/167',
+    'RAD • R02a • EN': 'RAD-R02a',
+    '#R02a': 'RAD-R02a',
+    'Calm Rune R02a': 'RAD-R02a',
+    'Calm Rune (RAD) (AA)': 'RAD-R02a',
+    'R02a (VEN)': 'VEN-R02a',
+  };
+  for (const [line, code] of Object.entries(cases)) assert.equal(matchedCode(line), code, line);
+});
+
+test('a rune number without a set is shown as an uncertain match', () => {
+  assert.equal(matchCard(parseCardLine('R02a'), cards).kind, 'fuzzy');
+});
+
+test('a spaced card code is not read as a quantity', () => {
+  assert.equal(parseCardLine('KDA 002')?.quantity, 1);
+  assert.equal(matchedCode('KDA 002'), 'KDA-002*/005');
+  assert.equal(parseCardLine('2x KDA 002')?.quantity, 2);
+});
+
+test('special printings never replace the printing a line matched without them', () => {
+  const special = new Set(SPECIAL_CARDS.map((card) => card.id));
+  const regular = cards.filter((card) => !special.has(card.id));
+  for (const name of new Set(SPECIAL_CARDS.map((card) => card.name))) {
+    for (const variant of ['', ' (AA)', ' (Sig)', ' (ON)']) {
+      const parsed = parseCardLine(`${name}${variant}`);
+      const before = matchCard(parsed, regular).card;
+      if (before) assert.equal(matchCard(parsed, cards).card?.id, before.id, parsed.original);
+    }
+  }
+});
+
+test('special printings are unique, reachable by code, and have a bundled image', async () => {
+  assert.equal(new Set(cards.map((card) => card.id)).size, cards.length);
+  for (const card of SPECIAL_CARDS) {
+    assert.equal(matchedCode(card.publicCode), card.publicCode);
+    await access(new URL(`../public/${card.imagePath}`, import.meta.url));
+  }
+});
+
+test('a special printing is skipped once the gallery supplies it', () => {
+  const supplied = { ...SPECIAL_CARDS[0], id: 'gallery-id' };
+  const merged = applyCatalogSupplements([...rawCatalog.cards, supplied]);
+  assert.deepEqual(merged.filter((card) => card.publicCode === supplied.publicCode).map((card) => card.id), ['gallery-id']);
 });
